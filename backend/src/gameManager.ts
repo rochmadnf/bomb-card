@@ -134,8 +134,8 @@ export class GameManager {
 
     // Set hearts: ((total players - 1) × 3) - floor(total players × 0.5)
     const totalPlayers = actualPlayers.length;
-    const heartsPerPlayer =
-      (totalPlayers - 1) * 3 - Math.floor(totalPlayers * 0.5);
+    const heartsPerPlayer = 3;
+    //   (totalPlayers - 1) * 3 - Math.floor(totalPlayers * 0.5);
 
     room.players.forEach((player) => {
       if (!player.isSpectator) {

@@ -6,9 +6,9 @@
 
             <!-- Room List -->
             <div v-if="showRoomList" class="mb-8">
-                <h2 class="text-2xl font-bold text-white mb-4 text-center">Available Rooms</h2>
+                <h2 class="text-2xl font-bold text-white mb-4 text-center">Ruang Tersedia</h2>
                 <div v-if="roomList.length === 0" class="bg-white/90 rounded-lg shadow-xl p-8 max-w-md mx-auto mb-6">
-                    <p class="text-gray-600 text-center">No active rooms found</p>
+                    <p class="text-gray-600 text-center">Tidak ada ruang aktif ditemukan</p>
                 </div>
                 <div v-else class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 mb-6">
                     <div v-for="roomItem in roomList" :key="roomItem.id" @click="selectRoomToJoin(roomItem.id)" :class="[
@@ -19,14 +19,14 @@
                             <h3 class="text-xl font-bold text-purple-600">{{ roomItem.id }}</h3>
                             <span v-if="roomItem.gameStarted"
                                 class="px-2 py-1 rounded-full text-xs font-semibold bg-green-500 text-white">
-                                In Progress
+                                Sedang Berlangsung
                             </span>
                             <span v-else class="px-2 py-1 rounded-full text-xs font-semibold bg-yellow-500 text-white">
-                                Waiting
+                                Menunggu
                             </span>
                         </div>
                         <div class="text-gray-600">
-                            <p>👥 {{ roomItem.playerCount }} / 5 players</p>
+                            <p>👥 {{ roomItem.playerCount }} / 5 pemain</p>
                             <p>🎮 Stage {{ roomItem.stage }}</p>
                         </div>
                     </div>
@@ -34,7 +34,7 @@
                 <div class="max-w-md mx-auto">
                     <button @click="showRoomList = false"
                         class="w-full bg-white/20 text-white px-6 py-3 rounded-lg font-semibold hover:bg-white/30 mb-4">
-                        Create New Room or Enter Code
+                        Buat Ruang Baru atau Masukkan Kode
                     </button>
                 </div>
             </div>
@@ -43,15 +43,15 @@
             <div v-else class="bg-white rounded-lg shadow-xl p-6 space-y-4 max-w-md mx-auto">
                 <button @click="showRoomList = true; fetchRoomList()"
                     class="mb-2 text-purple-600 hover:text-purple-800 flex items-center mx-auto">
-                    ← Back to Room List
+                    ← Kembali ke Ruang Tunggu
                 </button>
-                <input v-model="playerName" type="text" placeholder="Enter your name"
+                <input v-model="playerName" type="text" placeholder="Masukkan nama..."
                     class="w-full px-4 py-3 border-2 border-gray-300 rounded-lg focus:border-purple-500 focus:outline-none" />
-                <input v-model="roomCode" type="text" placeholder="Enter room code (optional)"
+                <input v-model="roomCode" type="text" placeholder="Masukkan kode ruang (opsional)"
                     class="w-full px-4 py-3 border-2 border-gray-300 rounded-lg focus:border-purple-500 focus:outline-none uppercase" />
                 <button @click="joinOrCreateRoom" :disabled="!playerName.trim()"
                     class="w-full bg-purple-600 text-white py-3 rounded-lg font-semibold hover:bg-purple-700 disabled:bg-gray-400 disabled:cursor-not-allowed">
-                    {{ roomCode ? 'Join Room' : 'Create Room' }}
+                    {{ roomCode ? 'Gabung Ruang' : 'Buat Ruang' }}
                 </button>
                 <p v-if="error" class="text-red-500 text-sm text-center">{{ error }}</p>
             </div>
@@ -60,31 +60,31 @@
         <!-- Waiting Room -->
         <div v-if="gameState === 'waiting'" class="max-w-md mx-auto mt-10">
             <div class="bg-white rounded-lg shadow-xl p-6">
-                <h2 class="text-2xl font-bold text-center mb-4">Room: {{ room?.id }}</h2>
-                <p class="text-center text-gray-600 mb-6">Waiting for players...</p>
+                <h2 class="text-2xl font-bold text-center mb-4">Ruang: {{ room?.id }}</h2>
+                <p class="text-center text-gray-600 mb-6">Menunggu pemain lain...</p>
 
                 <div class="space-y-2 mb-6">
                     <div v-for="player in room?.players.filter(p => !p.isSpectator)" :key="player.id"
                         class="flex items-center justify-between p-3 bg-gray-100 rounded-lg">
                         <span class="font-semibold">{{ player.name }}</span>
-                        <span v-if="player.isReady" class="text-green-600">✓ Ready</span>
-                        <span v-else class="text-yellow-600">⏳ Not Ready</span>
+                        <span v-if="player.isReady" class="text-green-600">✓ Siap</span>
+                        <span v-else class="text-yellow-600">⏳ Belum Siap</span>
                     </div>
                 </div>
 
                 <p class="text-sm text-gray-600 text-center mb-4">
-                    {{room?.players.filter(p => !p.isSpectator).length || 0}} / 5 players
+                    {{room?.players.filter(p => !p.isSpectator).length || 0}} / 5 pemain
                 </p>
 
                 <button v-if="!isReady && !myPlayer?.isSpectator" @click="gameState = 'placing'"
                     class="w-full bg-green-600 text-white py-3 rounded-lg font-semibold hover:bg-green-700">
-                    Place Bombs
+                    Tempatkan Bom
                 </button>
                 <p v-else-if="!myPlayer?.isSpectator" class="text-center text-green-600 font-semibold">
-                    Waiting for other players...
+                    Menunggu pemain lain...
                 </p>
                 <p v-else class="text-center text-blue-600 font-semibold">
-                    👁️ Spectator Mode - Watching...
+                    👁️ Mode Spectator - Menonton...
                 </p>
             </div>
         </div>
@@ -92,8 +92,8 @@
         <!-- Bomb Placement -->
         <div v-if="gameState === 'placing'" class="max-w-md mx-auto mt-10">
             <div class="bg-white rounded-lg shadow-xl p-6">
-                <h2 class="text-2xl font-bold text-center mb-2">Place Your Bombs</h2>
-                <p class="text-center text-gray-600 mb-6">Select 3 cards to hide bombs</p>
+                <h2 class="text-2xl font-bold text-center mb-2">Tempatkan Bom Anda</h2>
+                <p class="text-center text-gray-600 mb-6">Pilih 3 kartu untuk menyembunyikan bom</p>
 
                 <div class="grid grid-cols-3 gap-3 mb-6">
                     <div v-for="i in (room?.cardCount || 9)" :key="i" @click="toggleBomb(i - 1)" :class="[
@@ -138,21 +138,21 @@
             <!-- Turn Info -->
             <div v-if="!myPlayer?.isEliminated" class="bg-white rounded-lg shadow-xl p-4 mb-4">
                 <div v-if="isMyTurn" class="text-center">
-                    <p class="text-lg font-semibold text-purple-600 mb-2">Your Turn!</p>
-                    <p class="text-gray-600">Pick a card from {{ currentTargetPlayer?.name }}</p>
+                    <p class="text-lg font-semibold text-purple-600 mb-2">Giliranmu.</p>
+                    <p class="text-gray-600">Pilih kartu dari {{ currentTargetPlayer?.name }}</p>
                     <div class="mt-2">
                         <span class="text-3xl font-bold text-red-600">{{ countdown }}</span>
-                        <span class="text-sm text-gray-600">s</span>
+                        <span class="text-sm text-gray-600">detik</span>
                     </div>
                 </div>
                 <div v-else class="text-center text-gray-600">
-                    <p>{{ currentTurnPlayer?.name }}'s turn...</p>
+                    <p>Giliran {{ currentTurnPlayer?.name }}...</p>
                 </div>
             </div>
 
             <!-- Opponent Cards -->
             <div v-if="isMyTurn && currentTargetPlayer" class="bg-white rounded-lg shadow-xl p-6">
-                <h3 class="text-lg font-bold text-center mb-4">{{ currentTargetPlayer.name }}'s Cards</h3>
+                <h3 class="text-lg font-bold text-center mb-4">Kartu milik {{ currentTargetPlayer.name }}</h3>
                 <div class="grid grid-cols-3 gap-3">
                     <div v-for="i in (room?.cardCount || 9)" :key="i" class="aspect-square perspective-1000">
                         <div @click="selectCard(i - 1)" :class="[
@@ -417,8 +417,8 @@ const setupSocketListeners = () => {
 
         const playerName = room.value?.players.find(p => p.id === data.playerId)?.name;
         const message = data.hasBomb
-            ? `${playerName} hit a 💣 BOMB!`
-            : `${playerName} is safe! ✅`;
+            ? `${playerName} terkena 💣 BOMB!`
+            : `${playerName} Aman! 😜`;
         showResultToast(message);
     });
 

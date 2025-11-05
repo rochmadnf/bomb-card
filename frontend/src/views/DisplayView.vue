@@ -296,8 +296,8 @@ const setupSocketListeners = () => {
 
         const playerName = room.value?.players.find((p: Player) => p.id === data.playerId)?.name;
         const message = data.hasBomb
-            ? `${playerName} hit a 💣 BOMB!`
-            : `${playerName} is safe! ✅`;
+            ? `${playerName} terkena 💣 BOM`
+            : `${playerName} Aman! 😜`;
         showEvent(message);
     });
 
