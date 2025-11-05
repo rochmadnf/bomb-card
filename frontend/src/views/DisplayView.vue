@@ -5,7 +5,47 @@
 
             <!-- Waiting for Room -->
             <div v-if="!room" class="text-center">
-                <div class="bg-white/10 backdrop-blur-md rounded-lg p-8 max-w-md mx-auto">
+                <!-- Room List -->
+                <div v-if="showRoomList" class="mb-8">
+                    <h2 class="text-3xl font-bold text-white mb-6">Available Rooms</h2>
+                    <div v-if="roomList.length === 0"
+                        class="bg-white/10 backdrop-blur-md rounded-lg p-8 max-w-2xl mx-auto mb-6">
+                        <p class="text-white/70 text-lg">No active rooms found</p>
+                    </div>
+                    <div v-else class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 mb-6 max-w-5xl mx-auto">
+                        <div v-for="roomItem in roomList" :key="roomItem.id" @click="selectRoom(roomItem.id)" :class="[
+                            'bg-white/10 backdrop-blur-md rounded-lg p-6 cursor-pointer transition-all hover:bg-white/20 hover:scale-105',
+                            roomCode === roomItem.id ? 'ring-4 ring-yellow-300' : ''
+                        ]">
+                            <div class="flex items-center justify-between mb-2">
+                                <h3 class="text-2xl font-bold text-white">{{ roomItem.id }}</h3>
+                                <span v-if="roomItem.gameStarted"
+                                    class="px-2 py-1 rounded-full text-xs font-semibold bg-green-500 text-white">
+                                    In Progress
+                                </span>
+                                <span v-else
+                                    class="px-2 py-1 rounded-full text-xs font-semibold bg-yellow-500 text-white">
+                                    Waiting
+                                </span>
+                            </div>
+                            <div class="text-white/80">
+                                <p>👥 {{ roomItem.playerCount }} player{{ roomItem.playerCount !== 1 ? 's' : '' }}</p>
+                                <p>🎮 Stage {{ roomItem.stage }}</p>
+                            </div>
+                        </div>
+                    </div>
+                    <button @click="showRoomList = false"
+                        class="bg-white/20 text-white px-6 py-3 rounded-lg font-semibold hover:bg-white/30 mb-4">
+                        Enter Room Code Manually
+                    </button>
+                </div>
+
+                <!-- Manual Room Code Entry -->
+                <div v-else class="bg-white/10 backdrop-blur-md rounded-lg p-8 max-w-md mx-auto">
+                    <button @click="showRoomList = true; fetchRoomList()"
+                        class="mb-4 text-white/70 hover:text-white flex items-center mx-auto">
+                        ← Back to Room List
+                    </button>
                     <p class="text-white text-xl mb-4">Enter Room Code to Spectate</p>
                     <input v-model="roomCode" type="text" placeholder="Room Code"
                         class="w-full px-4 py-3 border-2 border-white/30 rounded-lg bg-white/10 text-white placeholder-white/50 focus:border-white focus:outline-none uppercase" />
@@ -117,10 +157,12 @@
 
 <script setup lang="ts">
 import { ref, computed, onMounted, onUnmounted } from 'vue';
-import { socketService, type Player, type Room } from '../services/socket';
+import { socketService, type Player, type Room, type RoomListItem } from '../services/socket';
 
 const roomCode = ref('');
 const room = ref<Room | null>(null);
+const roomList = ref<RoomListItem[]>([]);
+const showRoomList = ref(true);
 const currentTurnPlayerId = ref<string | null>(null);
 const countdown = ref(10);
 const revealedBombs = ref<Record<string, number[]>>({});
@@ -131,10 +173,21 @@ const latestEvent = ref('');
 
 let countdownInterval: number | null = null;
 let eventTimeout: number | null = null;
+let roomListInterval: number | null = null;
 
 const currentTurnPlayer = computed(() => {
     return room.value?.players.find((p: Player) => p.id === currentTurnPlayerId.value);
 });
+
+const fetchRoomList = () => {
+    socketService.getRoomList((data) => {
+        roomList.value = data.rooms;
+    });
+};
+
+const selectRoom = (roomId: string) => {
+    roomCode.value = roomId;
+};
 
 const joinAsSpectator = () => {
     if (!roomCode.value.trim()) return;
@@ -237,7 +290,7 @@ const setupSocketListeners = () => {
         showEvent(`${data.winner.name} wins! 🎉`);
     });
 
-    socketService.onTurnAutoChose((data) => {
+    socketService.onTurnAutoChose(() => {
         showEvent(`Time's up! Auto-selected card.`);
     });
 
@@ -250,6 +303,16 @@ const setupSocketListeners = () => {
 onMounted(() => {
     socketService.connect();
     setupSocketListeners();
+
+    // Fetch room list initially
+    fetchRoomList();
+
+    // Auto-refresh room list every 3 seconds when viewing room list
+    roomListInterval = window.setInterval(() => {
+        if (showRoomList.value && !room.value) {
+            fetchRoomList();
+        }
+    }, 3000);
 });
 
 onUnmounted(() => {
@@ -258,6 +321,9 @@ onUnmounted(() => {
     }
     if (eventTimeout) {
         clearTimeout(eventTimeout);
+    }
+    if (roomListInterval) {
+        clearInterval(roomListInterval);
     }
     socketService.disconnect();
 });

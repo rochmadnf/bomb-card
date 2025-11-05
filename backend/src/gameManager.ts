@@ -303,6 +303,10 @@ export class GameManager {
     return this.rooms.get(roomId);
   }
 
+  getAllRooms(): Room[] {
+    return Array.from(this.rooms.values());
+  }
+
   getRoomByPlayerId(playerId: string): Room | undefined {
     for (const room of this.rooms.values()) {
       if (room.players.has(playerId)) {

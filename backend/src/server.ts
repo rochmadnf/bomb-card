@@ -51,6 +51,19 @@ function serializeRoom(room: any, requestingPlayerId?: string) {
 io.on("connection", (socket) => {
   console.log("Client connected:", socket.id);
 
+  socket.on("room:list", () => {
+    const rooms = gameManager.getAllRooms();
+    const roomList = rooms.map((room) => ({
+      id: room.id,
+      playerCount: Array.from(room.players.values()).filter(
+        (p) => !p.isSpectator
+      ).length,
+      gameStarted: room.gameStarted,
+      stage: room.stage,
+    }));
+    socket.emit("room:list", { rooms: roomList });
+  });
+
   socket.on("room:create", () => {
     const roomId = gameManager.createRoom();
     socket.emit("room:created", { roomId });

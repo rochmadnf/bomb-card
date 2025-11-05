@@ -19,6 +19,13 @@ export interface Room {
   stage: number;
 }
 
+export interface RoomListItem {
+  id: string;
+  playerCount: number;
+  gameStarted: boolean;
+  stage: number;
+}
+
 class SocketService {
   private socket: Socket | null = null;
 
@@ -40,6 +47,13 @@ class SocketService {
     if (this.socket) {
       this.socket.disconnect();
       this.socket = null;
+    }
+  }
+
+  getRoomList(callback: (data: { rooms: RoomListItem[] }) => void) {
+    if (this.socket) {
+      this.socket.emit("room:list");
+      this.socket.once("room:list", callback);
     }
   }
 
