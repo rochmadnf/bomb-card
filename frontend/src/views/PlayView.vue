@@ -1,9 +1,50 @@
 <template>
     <div class="min-h-screen bg-gradient-to-br from-purple-600 to-blue-600 p-4">
         <!-- Home Screen -->
-        <div v-if="gameState === 'home'" class="max-w-md mx-auto mt-20">
+        <div v-if="gameState === 'home'" class="max-w-4xl mx-auto mt-10">
             <h1 class="text-4xl font-bold text-white text-center mb-8">💣 Hidden Bomb</h1>
-            <div class="bg-white rounded-lg shadow-xl p-6 space-y-4">
+
+            <!-- Room List -->
+            <div v-if="showRoomList" class="mb-8">
+                <h2 class="text-2xl font-bold text-white mb-4 text-center">Available Rooms</h2>
+                <div v-if="roomList.length === 0" class="bg-white/90 rounded-lg shadow-xl p-8 max-w-md mx-auto mb-6">
+                    <p class="text-gray-600 text-center">No active rooms found</p>
+                </div>
+                <div v-else class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 mb-6">
+                    <div v-for="roomItem in roomList" :key="roomItem.id" @click="selectRoomToJoin(roomItem.id)" :class="[
+                        'bg-white/90 rounded-lg shadow-xl p-4 cursor-pointer transition-all hover:bg-white hover:scale-105',
+                        roomCode === roomItem.id ? 'ring-4 ring-yellow-400' : ''
+                    ]">
+                        <div class="flex items-center justify-between mb-2">
+                            <h3 class="text-xl font-bold text-purple-600">{{ roomItem.id }}</h3>
+                            <span v-if="roomItem.gameStarted"
+                                class="px-2 py-1 rounded-full text-xs font-semibold bg-green-500 text-white">
+                                In Progress
+                            </span>
+                            <span v-else class="px-2 py-1 rounded-full text-xs font-semibold bg-yellow-500 text-white">
+                                Waiting
+                            </span>
+                        </div>
+                        <div class="text-gray-600">
+                            <p>👥 {{ roomItem.playerCount }} / 5 players</p>
+                            <p>🎮 Stage {{ roomItem.stage }}</p>
+                        </div>
+                    </div>
+                </div>
+                <div class="max-w-md mx-auto">
+                    <button @click="showRoomList = false"
+                        class="w-full bg-white/20 text-white px-6 py-3 rounded-lg font-semibold hover:bg-white/30 mb-4">
+                        Create New Room or Enter Code
+                    </button>
+                </div>
+            </div>
+
+            <!-- Manual Entry -->
+            <div v-else class="bg-white rounded-lg shadow-xl p-6 space-y-4 max-w-md mx-auto">
+                <button @click="showRoomList = true; fetchRoomList()"
+                    class="mb-2 text-purple-600 hover:text-purple-800 flex items-center mx-auto">
+                    ← Back to Room List
+                </button>
                 <input v-model="playerName" type="text" placeholder="Enter your name"
                     class="w-full px-4 py-3 border-2 border-gray-300 rounded-lg focus:border-purple-500 focus:outline-none" />
                 <input v-model="roomCode" type="text" placeholder="Enter room code (optional)"
@@ -185,13 +226,15 @@
 
 <script setup lang="ts">
 import { ref, computed, onMounted, onUnmounted } from 'vue';
-import { socketService, type Player, type Room } from '../services/socket';
+import { socketService, type Player, type Room, type RoomListItem } from '../services/socket';
 
 const gameState = ref<'home' | 'waiting' | 'placing' | 'playing' | 'gameOver'>('home');
 const playerName = ref('');
 const roomCode = ref('');
 const error = ref('');
 const room = ref<Room | null>(null);
+const roomList = ref<RoomListItem[]>([]);
+const showRoomList = ref(true);
 const selectedBombs = ref<number[]>([]);
 const isReady = ref(false);
 const myPlayerId = ref('');
@@ -205,6 +248,7 @@ const flippedCards = ref<Record<string, Record<number, boolean>>>({});
 const revealedCards = ref<Record<string, Record<number, { hasBomb: boolean }>>>({});
 
 let countdownInterval: number | null = null;
+let roomListInterval: number | null = null;
 
 const myPlayer = computed(() => {
     return room.value?.players.find(p => p.id === myPlayerId.value);
@@ -221,6 +265,19 @@ const currentTurnPlayer = computed(() => {
 const currentTargetPlayer = computed(() => {
     return room.value?.players.find(p => p.id === currentTargetPlayerId.value);
 });
+
+const fetchRoomList = () => {
+    socketService.getRoomList((data) => {
+        roomList.value = data.rooms;
+    });
+};
+
+const selectRoomToJoin = (selectedRoomId: string) => {
+    roomCode.value = selectedRoomId;
+    showRoomList.value = false;
+    // If player name is not set, keep the form visible for name entry
+    // Otherwise, auto-join might be too fast - let them review
+};
 
 const joinOrCreateRoom = () => {
     error.value = '';
@@ -384,11 +441,24 @@ const setupSocketListeners = () => {
 onMounted(() => {
     socketService.connect();
     setupSocketListeners();
+
+    // Fetch room list initially
+    fetchRoomList();
+
+    // Auto-refresh room list every 3 seconds when on home screen
+    roomListInterval = window.setInterval(() => {
+        if (gameState.value === 'home' && showRoomList.value) {
+            fetchRoomList();
+        }
+    }, 3000);
 });
 
 onUnmounted(() => {
     if (countdownInterval) {
         clearInterval(countdownInterval);
+    }
+    if (roomListInterval) {
+        clearInterval(roomListInterval);
     }
     socketService.disconnect();
 });

@@ -344,6 +344,17 @@ export class GameManager {
     }
   }
 
+  deleteRoom(roomId: string): void {
+    const room = this.rooms.get(roomId);
+    if (room) {
+      // Clear any pending timeout
+      if (room.turnTimeoutId) {
+        clearTimeout(room.turnTimeoutId);
+      }
+      this.rooms.delete(roomId);
+    }
+  }
+
   setTurnTimeout(roomId: string, timeoutId: NodeJS.Timeout): void {
     const room = this.rooms.get(roomId);
     if (room) {

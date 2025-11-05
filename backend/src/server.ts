@@ -186,6 +186,12 @@ io.on("connection", (socket) => {
           winner: serializePlayer(winner),
         });
         console.log(`Game ended in room ${room.id}. Winner: ${winner.name}`);
+
+        // Delete room after 5 seconds to allow players to see the winner
+        setTimeout(() => {
+          gameManager.deleteRoom(room.id);
+          console.log(`Room ${room.id} deleted after game ended`);
+        }, 5000);
       } else {
         // Start next turn
         setTimeout(() => {
@@ -257,6 +263,12 @@ function startNextTurn(roomId: string) {
         io.to(roomId).emit("game:end", {
           winner: serializePlayer(winner),
         });
+
+        // Delete room after 5 seconds to allow players to see the winner
+        setTimeout(() => {
+          gameManager.deleteRoom(roomId);
+          console.log(`Room ${roomId} deleted after game ended`);
+        }, 5000);
       } else {
         setTimeout(() => {
           startNextTurn(roomId);
