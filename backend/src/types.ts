@@ -24,6 +24,7 @@ export interface Room {
   turnTimeoutId: NodeJS.Timeout | null;
   stage: number;
   pickedCardsThisStage: Map<string, string[]>; // Changed from number[] to string[] (player IDs)
+  turnCounter: number; // Track turn count within stage for proper rotation
 }
 
 export interface TurnData {

@@ -17,6 +17,7 @@ export class GameManager {
       turnTimeoutId: null,
       stage: 1,
       pickedCardsThisStage: new Map(),
+      turnCounter: 0,
     };
     this.rooms.set(roomId, room);
     return roomId;
@@ -140,6 +141,7 @@ export class GameManager {
     });
 
     room.gameStarted = true;
+    room.turnCounter = 0; // Initialize turn counter
     return { success: true };
   }
 
@@ -157,19 +159,24 @@ export class GameManager {
       return null; // Game over
     }
 
-    // Find current player
-    let currentPlayerIndex = 0;
-    if (room.currentTurnPlayerId) {
-      currentPlayerIndex = activePlayers.findIndex(
-        (p) => p.id === room.currentTurnPlayerId
-      );
-      currentPlayerIndex = (currentPlayerIndex + 1) % activePlayers.length;
+    const numPlayers = activePlayers.length;
+    const turnsPerStage = numPlayers * (numPlayers - 1); // Each player picks from each opponent once
+
+    // Check if we need to move to next stage
+    if (room.turnCounter >= turnsPerStage) {
+      room.stage++;
+      room.pickedCardsThisStage.clear();
+      room.turnCounter = 0;
     }
 
+    // Calculate current player index using round-robin
+    // Each player gets (numPlayers - 1) consecutive turns
+    const currentPlayerIndex =
+      Math.floor(room.turnCounter / (numPlayers - 1)) % numPlayers;
     const currentPlayer = activePlayers[currentPlayerIndex];
     room.currentTurnPlayerId = currentPlayer.id;
 
-    // Find opponent who hasn't been picked this stage by current player
+    // Find which opponent this player should pick from
     const pickedByCurrentPlayer =
       room.pickedCardsThisStage.get(currentPlayer.id) || [];
 
@@ -178,10 +185,11 @@ export class GameManager {
     );
 
     if (availableOpponents.length === 0) {
-      // Current player has picked from all opponents, move to next stage
+      // Should not happen with proper turn counter, but handle edge case
       room.stage++;
       room.pickedCardsThisStage.clear();
-      return this.getNextTurn(roomId); // Recursive call for next stage
+      room.turnCounter = 0;
+      return this.getNextTurn(roomId);
     }
 
     const targetPlayer = availableOpponents[0];
@@ -237,6 +245,9 @@ export class GameManager {
       room.pickedCardsThisStage.set(playerId, []);
     }
     room.pickedCardsThisStage.get(playerId)!.push(targetPlayerId);
+
+    // Increment turn counter
+    room.turnCounter++;
 
     // Clear timeout if exists
     if (room.turnTimeoutId) {
