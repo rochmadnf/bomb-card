@@ -23,7 +23,7 @@ export interface Room {
   cardCount: number;
   turnTimeoutId: NodeJS.Timeout | null;
   stage: number;
-  pickedCardsThisStage: Map<string, number[]>;
+  pickedCardsThisStage: Map<string, string[]>; // Changed from number[] to string[] (player IDs)
 }
 
 export interface TurnData {

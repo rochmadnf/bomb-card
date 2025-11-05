@@ -172,12 +172,9 @@ export class GameManager {
     // Find opponent who hasn't been picked this stage by current player
     const pickedByCurrentPlayer =
       room.pickedCardsThisStage.get(currentPlayer.id) || [];
-    const pickedPlayerIds = pickedByCurrentPlayer
-      .map((idx) => activePlayers[idx]?.id)
-      .filter(Boolean);
 
     const availableOpponents = activePlayers.filter(
-      (p) => p.id !== currentPlayer.id && !pickedPlayerIds.includes(p.id)
+      (p) => p.id !== currentPlayer.id && !pickedByCurrentPlayer.includes(p.id)
     );
 
     if (availableOpponents.length === 0) {
@@ -235,18 +232,11 @@ export class GameManager {
       }
     }
 
-    // Track that this player picked from this opponent
-    const activePlayers = Array.from(room.players.values()).filter(
-      (p) => !p.isEliminated
-    );
-    const targetPlayerIndex = activePlayers.findIndex(
-      (p) => p.id === targetPlayerId
-    );
-
+    // Track that this player picked from this opponent by storing the target player's ID
     if (!room.pickedCardsThisStage.has(playerId)) {
       room.pickedCardsThisStage.set(playerId, []);
     }
-    room.pickedCardsThisStage.get(playerId)!.push(targetPlayerIndex);
+    room.pickedCardsThisStage.get(playerId)!.push(targetPlayerId);
 
     // Clear timeout if exists
     if (room.turnTimeoutId) {
@@ -276,16 +266,13 @@ export class GameManager {
     }
 
     const activePlayers = Array.from(room.players.values()).filter(
-      (p) => !p.isEliminated
+      (p) => !p.isEliminated && !p.isSpectator
     );
     const pickedByCurrentPlayer =
       room.pickedCardsThisStage.get(currentPlayer.id) || [];
-    const pickedPlayerIds = pickedByCurrentPlayer
-      .map((idx) => activePlayers[idx]?.id)
-      .filter(Boolean);
 
     const availableOpponents = activePlayers.filter(
-      (p) => p.id !== currentPlayer.id && !pickedPlayerIds.includes(p.id)
+      (p) => p.id !== currentPlayer.id && !pickedByCurrentPlayer.includes(p.id)
     );
 
     if (availableOpponents.length === 0) {
