@@ -1,0 +1,77 @@
+{
+  "project": {
+    "name": "Hidden Bomb Card Game",
+    "type": "2D Multiplayer Realtime Web Game",
+    "players": "2-5"
+  },
+  "technology_stack": {
+    "backend": "Express + TypeScript",
+    "frontend": {
+      "framework": "Vue 3 + Vite + TypeScript",
+      "ui_library": "Tailwind CSS v4"
+    },
+    "realtime": "Socket.IO",
+    "deployment": "Single Web App with Different Routes for Mobile & Desktop"
+  },
+  "routes": {
+    "desktop_display": "/display",
+    "mobile_play": "/play"
+  },
+  "game_rules": {
+    "cards": {
+      "default_count": 9,
+      "dynamic": true
+    },
+    "bombs_per_player": 3,
+    "hearts": "3 × number_of_players",
+    "setup_phase": "All players place bombs on chosen card positions before game start",
+    "turn_timing": {
+      "selection_time_limit_seconds": 10,
+      "auto_select_behavior": "If the player does not choose a card within the time limit, a card is randomly selected automatically."
+    },
+    "gameplay_phase": {
+      "objective": "Players choose safe cards from opponents",
+      "turns": "Each player picks 1 card per opponent per stage",
+      "bomb_penalty": "Lose 1 heart if picking a bomb",
+      "elimination": "Heart reaches 0 → player removed from game",
+      "win_condition": "Last remaining player wins"
+    }
+  },
+  "ui_behavior": {
+    "desktop": {
+      "route": "/display",
+      "features": [
+        "Show list of players in the room",
+        "Show each player's card layout (bombs hidden)",
+        "Reveal bomb on a card only when triggered",
+        "Show hearts/life status in realtime"
+      ],
+      "layout_style": "Optimized for large screens, spectator view using Tailwind CSS v4"
+    },
+    "mobile": {
+      "route": "/play",
+      "features": [
+        "Join game via room code",
+        "Place bombs during setup phase",
+        "Select opponent cards during turn",
+        "10-second countdown timer per selection",
+        "Auto-random selection if time runs out",
+        "Hearts and game state update in realtime",
+        "Enter spectator mode if hearts = 0"
+      ],
+      "layout_style": "Mobile-first responsive layout using Tailwind CSS v4"
+    }
+  },
+  "socket_events": {
+    "room:create": "Create a new game room",
+    "room:join": "Join an existing room",
+    "game:start": "All bombs placed, game begins",
+    "bomb:place": "Player places bomb positions",
+    "turn:start": "Signals whose turn it is and starts countdown",
+    "turn:chooseCard": "Player selects opponent card",
+    "turn:autoChoose": "Triggered when player times out",
+    "card:result": "Server reveals hit/miss result",
+    "player:updateStatus": "Update hearts / elimination state",
+    "game:end": "Declare winner"
+  }
+}

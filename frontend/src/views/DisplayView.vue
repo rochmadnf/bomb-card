@@ -1,0 +1,235 @@
+<template>
+    <div class="min-h-screen bg-gradient-to-br from-indigo-900 to-purple-900 p-8">
+        <div class="max-w-7xl mx-auto">
+            <h1 class="text-5xl font-bold text-white text-center mb-8">💣 Hidden Bomb Card Game</h1>
+
+            <!-- Waiting for Room -->
+            <div v-if="!room" class="text-center">
+                <div class="bg-white/10 backdrop-blur-md rounded-lg p-8 max-w-md mx-auto">
+                    <p class="text-white text-xl mb-4">Enter Room Code to Spectate</p>
+                    <input v-model="roomCode" type="text" placeholder="Room Code"
+                        class="w-full px-4 py-3 border-2 border-white/30 rounded-lg bg-white/10 text-white placeholder-white/50 focus:border-white focus:outline-none uppercase" />
+                    <button @click="joinAsSpectator"
+                        class="w-full mt-4 bg-white text-purple-900 py-3 rounded-lg font-semibold hover:bg-gray-100">
+                        Join
+                    </button>
+                </div>
+            </div>
+
+            <!-- Game Display -->
+            <div v-else>
+                <!-- Room Info -->
+                <div class="bg-white/10 backdrop-blur-md rounded-lg p-6 mb-8">
+                    <div class="flex items-center justify-between">
+                        <div>
+                            <h2 class="text-3xl font-bold text-white">Room: {{ room.id }}</h2>
+                            <p class="text-white/70">Stage: {{ room.stage }}</p>
+                        </div>
+                        <div v-if="!room.gameStarted" class="text-yellow-300 text-xl">
+                            ⏳ Waiting for game to start...
+                        </div>
+                        <div v-else-if="currentTurnPlayer" class="text-white text-xl">
+                            🎯 {{ currentTurnPlayer.name }}'s Turn
+                            <span class="ml-4 text-3xl font-bold text-yellow-300">{{ countdown }}s</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Players Grid -->
+                <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                    <div v-for="player in room.players" :key="player.id" :class="[
+                        'bg-white/10 backdrop-blur-md rounded-lg p-6 transition-all',
+                        player.isEliminated ? 'opacity-50' : '',
+                        currentTurnPlayerId === player.id ? 'ring-4 ring-yellow-300' : ''
+                    ]">
+                        <!-- Player Header -->
+                        <div class="flex items-center justify-between mb-4">
+                            <h3 class="text-2xl font-bold text-white">{{ player.name }}</h3>
+                            <div class="flex items-center space-x-2">
+                                <span class="text-3xl">❤️</span>
+                                <span class="text-2xl font-bold text-white">{{ player.hearts }}</span>
+                            </div>
+                        </div>
+
+                        <!-- Status -->
+                        <div class="mb-4">
+                            <span v-if="!room.gameStarted" :class="[
+                                'px-3 py-1 rounded-full text-sm font-semibold',
+                                player.isReady ? 'bg-green-500 text-white' : 'bg-yellow-500 text-white'
+                            ]">
+                                {{ player.isReady ? '✓ Ready' : '⏳ Not Ready' }}
+                            </span>
+                            <span v-else-if="player.isEliminated"
+                                class="px-3 py-1 rounded-full text-sm font-semibold bg-red-500 text-white">
+                                ❌ Eliminated
+                            </span>
+                        </div>
+
+                        <!-- Card Grid -->
+                        <div v-if="room.gameStarted" class="grid grid-cols-3 gap-2">
+                            <div v-for="i in room.cardCount" :key="i" :class="[
+                                'aspect-square rounded-lg border-2 flex items-center justify-center text-2xl transition-all',
+                                revealedBombs[player.id]?.includes(i - 1)
+                                    ? 'bg-red-500 border-red-600 text-white animate-pulse'
+                                    : 'bg-white/20 border-white/30 text-white'
+                            ]">
+                                {{ revealedBombs[player.id]?.includes(i - 1) ? '💣' : i }}
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Game Over -->
+                <div v-if="winner" class="fixed inset-0 bg-black/70 flex items-center justify-center z-50">
+                    <div class="bg-white rounded-lg p-12 text-center animate-bounce">
+                        <h2 class="text-5xl font-bold mb-6">🎉 Game Over!</h2>
+                        <p class="text-3xl mb-4">
+                            Winner: <span class="text-purple-600 font-bold">{{ winner.name }}</span>
+                        </p>
+                    </div>
+                </div>
+
+                <!-- Latest Event Toast -->
+                <div v-if="latestEvent"
+                    class="fixed bottom-8 left-1/2 transform -translate-x-1/2 bg-white rounded-lg shadow-2xl p-6 z-40 animate-bounce">
+                    <p class="text-2xl font-bold"
+                        :class="latestEvent.includes('💣') ? 'text-red-600' : 'text-green-600'">
+                        {{ latestEvent }}
+                    </p>
+                </div>
+            </div>
+        </div>
+    </div>
+</template>
+
+<script setup lang="ts">
+import { ref, computed, onMounted, onUnmounted } from 'vue';
+import { socketService, type Player, type Room } from '../services/socket';
+
+const roomCode = ref('');
+const room = ref<Room | null>(null);
+const currentTurnPlayerId = ref<string | null>(null);
+const countdown = ref(10);
+const revealedBombs = ref<Record<string, number[]>>({});
+const winner = ref<Player | null>(null);
+const latestEvent = ref('');
+
+let countdownInterval: number | null = null;
+let eventTimeout: number | null = null;
+
+const currentTurnPlayer = computed(() => {
+    return room.value?.players.find((p: Player) => p.id === currentTurnPlayerId.value);
+});
+
+const joinAsSpectator = () => {
+    if (!roomCode.value.trim()) return;
+
+    // Join room as spectator
+    socketService.joinRoom(roomCode.value.toUpperCase(), 'Spectator', (data) => {
+        if (data.success) {
+            room.value = data.room;
+        }
+    });
+};
+
+const startCountdown = (timeLimit: number) => {
+    countdown.value = Math.floor(timeLimit / 1000);
+
+    if (countdownInterval) {
+        clearInterval(countdownInterval);
+    }
+
+    countdownInterval = window.setInterval(() => {
+        countdown.value--;
+        if (countdown.value <= 0 && countdownInterval) {
+            clearInterval(countdownInterval);
+        }
+    }, 1000);
+};
+
+const showEvent = (message: string) => {
+    latestEvent.value = message;
+
+    if (eventTimeout) {
+        clearTimeout(eventTimeout);
+    }
+
+    eventTimeout = window.setTimeout(() => {
+        latestEvent.value = '';
+    }, 3000);
+};
+
+const setupSocketListeners = () => {
+    socketService.onPlayerJoined((data) => {
+        room.value = data.room;
+        showEvent(`${data.room.players[data.room.players.length - 1]?.name} joined!`);
+    });
+
+    socketService.onPlayerReady((data) => {
+        room.value = data.room;
+    });
+
+    socketService.onGameStarted((data) => {
+        room.value = data.room;
+        showEvent('Game Started! 🎮');
+    });
+
+    socketService.onTurnStart((data) => {
+        currentTurnPlayerId.value = data.playerId;
+        startCountdown(data.timeLimit);
+    });
+
+    socketService.onCardResult((data) => {
+        if (countdownInterval) {
+            clearInterval(countdownInterval);
+        }
+
+        // Reveal bomb if hit
+        if (data.hasBomb) {
+            if (!revealedBombs.value[data.targetPlayerId]) {
+                revealedBombs.value[data.targetPlayerId] = [];
+            }
+            revealedBombs.value[data.targetPlayerId].push(data.cardPosition);
+        }
+
+        const playerName = room.value?.players.find((p: Player) => p.id === data.playerId)?.name;
+        const message = data.hasBomb
+            ? `${playerName} hit a 💣 BOMB!`
+            : `${playerName} is safe! ✅`;
+        showEvent(message);
+    });
+
+    socketService.onPlayerUpdateStatus((data) => {
+        room.value = data.room;
+    });
+
+    socketService.onGameEnd((data) => {
+        winner.value = data.winner;
+        showEvent(`${data.winner.name} wins! 🎉`);
+    });
+
+    socketService.onTurnAutoChose((data) => {
+        showEvent(`Time's up! Auto-selected card.`);
+    });
+
+    socketService.onPlayerLeft((data) => {
+        room.value = data.room;
+        showEvent('A player left the game');
+    });
+};
+
+onMounted(() => {
+    socketService.connect();
+    setupSocketListeners();
+});
+
+onUnmounted(() => {
+    if (countdownInterval) {
+        clearInterval(countdownInterval);
+    }
+    if (eventTimeout) {
+        clearTimeout(eventTimeout);
+    }
+    socketService.disconnect();
+});
+</script>
