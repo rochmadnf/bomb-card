@@ -38,6 +38,20 @@ function serializeRoom(room: any, requestingPlayerId?: string) {
     players.push(serializePlayer(player, player.id === requestingPlayerId));
   });
 
+  // Convert revealed cards Map to plain object for JSON serialization
+  const revealedCardsObj: Record<
+    string,
+    Record<number, { hasBomb: boolean }>
+  > = {};
+  room.revealedCards.forEach(
+    (cardMap: Map<number, { hasBomb: boolean }>, playerId: string) => {
+      revealedCardsObj[playerId] = {};
+      cardMap.forEach((value: { hasBomb: boolean }, position: number) => {
+        revealedCardsObj[playerId][position] = value;
+      });
+    }
+  );
+
   return {
     id: room.id,
     players,
@@ -45,6 +59,7 @@ function serializeRoom(room: any, requestingPlayerId?: string) {
     currentTurnPlayerId: room.currentTurnPlayerId,
     cardCount: room.cardCount,
     stage: room.stage,
+    revealedCards: revealedCardsObj,
   };
 }
 

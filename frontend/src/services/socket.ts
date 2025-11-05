@@ -17,6 +17,7 @@ export interface Room {
   currentTurnPlayerId: string | null;
   cardCount: number;
   stage: number;
+  revealedCards: Record<string, Record<number, { hasBomb: boolean }>>;
 }
 
 export interface RoomListItem {

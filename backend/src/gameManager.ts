@@ -18,6 +18,7 @@ export class GameManager {
       stage: 1,
       pickedCardsThisStage: new Map(),
       turnCounter: 0,
+      revealedCards: new Map(),
     };
     this.rooms.set(roomId, room);
     return roomId;
@@ -239,6 +240,12 @@ export class GameManager {
         player.isEliminated = true;
       }
     }
+
+    // Track revealed card for spectators
+    if (!room.revealedCards.has(targetPlayerId)) {
+      room.revealedCards.set(targetPlayerId, new Map());
+    }
+    room.revealedCards.get(targetPlayerId)!.set(cardPosition, { hasBomb });
 
     // Track that this player picked from this opponent by storing the target player's ID
     if (!room.pickedCardsThisStage.has(playerId)) {

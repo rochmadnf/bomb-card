@@ -196,6 +196,26 @@ const joinAsSpectator = () => {
     socketService.joinRoom(roomCode.value.toUpperCase(), 'Spectator', (data) => {
         if (data.success) {
             room.value = data.room;
+
+            // Load existing revealed cards from the room state
+            if (data.room.revealedCards) {
+                // Initialize the revealed cards and flipped states from server data
+                Object.keys(data.room.revealedCards).forEach((playerId) => {
+                    if (!flippedCards.value[playerId]) {
+                        flippedCards.value[playerId] = {};
+                    }
+                    if (!revealedCards.value[playerId]) {
+                        revealedCards.value[playerId] = {};
+                    }
+
+                    const playerCards = data.room.revealedCards[playerId];
+                    Object.keys(playerCards).forEach((position) => {
+                        const pos = parseInt(position);
+                        revealedCards.value[playerId][pos] = playerCards[pos];
+                        flippedCards.value[playerId][pos] = true;
+                    });
+                });
+            }
         }
     });
 };

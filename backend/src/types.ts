@@ -25,6 +25,7 @@ export interface Room {
   stage: number;
   pickedCardsThisStage: Map<string, string[]>; // Changed from number[] to string[] (player IDs)
   turnCounter: number; // Track turn count within stage for proper rotation
+  revealedCards: Map<string, Map<number, { hasBomb: boolean }>>; // Track all revealed cards for spectators
 }
 
 export interface TurnData {
