@@ -23,7 +23,12 @@ Share `http://YOUR_IP:5173/play` with players! 🎮
 - **Players**: 2-5 players
 - **Cards**: 9 cards per player (dynamic)
 - **Bombs**: Each player places 3 bombs on their cards
-- **Hearts**: 3 × number of players (starting health)
+- **Hearts**: (number of players - 1) × 3 (starting health)
+  - 2 players: 3 hearts each
+  - 3 players: 6 hearts each
+  - 4 players: 9 hearts each
+  - 5 players: 12 hearts each
+- **Spectators**: Can join anytime to watch without affecting gameplay
 - **Objective**: Be the last player standing!
 
 ### How to Play

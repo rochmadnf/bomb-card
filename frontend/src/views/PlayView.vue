@@ -23,7 +23,7 @@
                 <p class="text-center text-gray-600 mb-6">Waiting for players...</p>
 
                 <div class="space-y-2 mb-6">
-                    <div v-for="player in room?.players" :key="player.id"
+                    <div v-for="player in room?.players.filter(p => !p.isSpectator)" :key="player.id"
                         class="flex items-center justify-between p-3 bg-gray-100 rounded-lg">
                         <span class="font-semibold">{{ player.name }}</span>
                         <span v-if="player.isReady" class="text-green-600">✓ Ready</span>
@@ -32,15 +32,18 @@
                 </div>
 
                 <p class="text-sm text-gray-600 text-center mb-4">
-                    {{ room?.players.length || 0 }} / 5 players
+                    {{room?.players.filter(p => !p.isSpectator).length || 0}} / 5 players
                 </p>
 
-                <button v-if="!isReady" @click="gameState = 'placing'"
+                <button v-if="!isReady && !myPlayer?.isSpectator" @click="gameState = 'placing'"
                     class="w-full bg-green-600 text-white py-3 rounded-lg font-semibold hover:bg-green-700">
                     Place Bombs
                 </button>
-                <p v-else class="text-center text-green-600 font-semibold">
+                <p v-else-if="!myPlayer?.isSpectator" class="text-center text-green-600 font-semibold">
                     Waiting for other players...
+                </p>
+                <p v-else class="text-center text-blue-600 font-semibold">
+                    👁️ Spectator Mode - Watching...
                 </p>
             </div>
         </div>
@@ -110,9 +113,26 @@
             <div v-if="isMyTurn && currentTargetPlayer" class="bg-white rounded-lg shadow-xl p-6">
                 <h3 class="text-lg font-bold text-center mb-4">{{ currentTargetPlayer.name }}'s Cards</h3>
                 <div class="grid grid-cols-3 gap-3">
-                    <div v-for="i in (room?.cardCount || 9)" :key="i" @click="selectCard(i - 1)"
-                        class="aspect-square rounded-lg bg-gradient-to-br from-blue-500 to-purple-500 border-4 border-blue-600 cursor-pointer flex items-center justify-center text-4xl text-white hover:scale-105 transition-transform">
-                        ?
+                    <div v-for="i in (room?.cardCount || 9)" :key="i" class="aspect-square perspective-1000">
+                        <div @click="selectCard(i - 1)" :class="[
+                            'relative w-full h-full cursor-pointer transition-transform duration-500 transform-style-3d',
+                            flippedCards[currentTargetPlayer.id]?.[i - 1] ? 'rotate-y-180' : ''
+                        ]">
+                            <!-- Front of card (hidden) -->
+                            <div
+                                class="absolute w-full h-full backface-hidden rounded-lg bg-gradient-to-br from-blue-500 to-purple-500 border-4 border-blue-600 flex items-center justify-center text-4xl text-white hover:scale-105 transition-transform">
+                                ?
+                            </div>
+                            <!-- Back of card (revealed) -->
+                            <div :class="[
+                                'absolute w-full h-full backface-hidden rotate-y-180 rounded-lg border-4 flex items-center justify-center text-6xl',
+                                revealedCards[currentTargetPlayer.id]?.[i - 1]?.hasBomb
+                                    ? 'bg-red-500 border-red-600'
+                                    : 'bg-green-500 border-green-600'
+                            ]">
+                                {{ revealedCards[currentTargetPlayer.id]?.[i - 1]?.hasBomb ? '💣' : '✅' }}
+                            </div>
+                        </div>
                     </div>
                 </div>
             </div>
@@ -127,7 +147,7 @@
             <div class="bg-white rounded-lg shadow-xl p-4 mt-4">
                 <h3 class="text-lg font-bold mb-3">Players</h3>
                 <div class="space-y-2">
-                    <div v-for="player in room?.players" :key="player.id" :class="[
+                    <div v-for="player in room?.players.filter(p => !p.isSpectator)" :key="player.id" :class="[
                         'flex items-center justify-between p-2 rounded-lg',
                         player.isEliminated ? 'bg-gray-200 opacity-50' : 'bg-gray-100'
                     ]">
@@ -181,6 +201,8 @@ const currentTargetPlayerId = ref<string | null>(null);
 const winner = ref<Player | null>(null);
 const showResult = ref(false);
 const resultMessage = ref('');
+const flippedCards = ref<Record<string, Record<number, boolean>>>({});
+const revealedCards = ref<Record<string, Record<number, { hasBomb: boolean }>>>({});
 
 let countdownInterval: number | null = null;
 
@@ -319,6 +341,20 @@ const setupSocketListeners = () => {
             clearInterval(countdownInterval);
         }
 
+        // Initialize if needed
+        if (!flippedCards.value[data.targetPlayerId]) {
+            flippedCards.value[data.targetPlayerId] = {};
+        }
+        if (!revealedCards.value[data.targetPlayerId]) {
+            revealedCards.value[data.targetPlayerId] = {};
+        }
+
+        // Store the reveal info
+        revealedCards.value[data.targetPlayerId][data.cardPosition] = { hasBomb: data.hasBomb };
+
+        // Trigger flip animation
+        flippedCards.value[data.targetPlayerId][data.cardPosition] = true;
+
         const playerName = room.value?.players.find(p => p.id === data.playerId)?.name;
         const message = data.hasBomb
             ? `${playerName} hit a 💣 BOMB!`
@@ -357,3 +393,21 @@ onUnmounted(() => {
     socketService.disconnect();
 });
 </script>
+
+<style scoped>
+.perspective-1000 {
+    perspective: 1000px;
+}
+
+.transform-style-3d {
+    transform-style: preserve-3d;
+}
+
+.backface-hidden {
+    backface-visibility: hidden;
+}
+
+.rotate-y-180 {
+    transform: rotateY(180deg);
+}
+</style>

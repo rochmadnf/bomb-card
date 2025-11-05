@@ -5,6 +5,7 @@ export interface Player {
   bombPositions: number[];
   isEliminated: boolean;
   isReady: boolean;
+  isSpectator: boolean;
 }
 
 export interface Card {

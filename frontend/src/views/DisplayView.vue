@@ -37,7 +37,7 @@
 
                 <!-- Players Grid -->
                 <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-                    <div v-for="player in room.players" :key="player.id" :class="[
+                    <div v-for="player in room.players.filter(p => !p.isSpectator)" :key="player.id" :class="[
                         'bg-white/10 backdrop-blur-md rounded-lg p-6 transition-all',
                         player.isEliminated ? 'opacity-50' : '',
                         currentTurnPlayerId === player.id ? 'ring-4 ring-yellow-300' : ''
@@ -67,13 +67,26 @@
 
                         <!-- Card Grid -->
                         <div v-if="room.gameStarted" class="grid grid-cols-3 gap-2">
-                            <div v-for="i in room.cardCount" :key="i" :class="[
-                                'aspect-square rounded-lg border-2 flex items-center justify-center text-2xl transition-all',
-                                revealedBombs[player.id]?.includes(i - 1)
-                                    ? 'bg-red-500 border-red-600 text-white animate-pulse'
-                                    : 'bg-white/20 border-white/30 text-white'
-                            ]">
-                                {{ revealedBombs[player.id]?.includes(i - 1) ? '💣' : i }}
+                            <div v-for="i in room.cardCount" :key="i" class="aspect-square perspective-1000">
+                                <div :class="[
+                                    'relative w-full h-full transition-transform duration-500 transform-style-3d',
+                                    flippedCards[player.id]?.[i - 1] ? 'rotate-y-180' : ''
+                                ]">
+                                    <!-- Front of card (hidden) -->
+                                    <div
+                                        class="absolute w-full h-full backface-hidden rounded-lg border-2 bg-white/20 border-white/30 flex items-center justify-center text-2xl text-white">
+                                        {{ i }}
+                                    </div>
+                                    <!-- Back of card (revealed) -->
+                                    <div :class="[
+                                        'absolute w-full h-full backface-hidden rotate-y-180 rounded-lg border-2 flex items-center justify-center text-3xl',
+                                        revealedCards[player.id]?.[i - 1]?.hasBomb
+                                            ? 'bg-red-500 border-red-600 text-white animate-pulse'
+                                            : 'bg-green-500 border-green-600 text-white'
+                                    ]">
+                                        {{ revealedCards[player.id]?.[i - 1]?.hasBomb ? '💣' : '✅' }}
+                                    </div>
+                                </div>
                             </div>
                         </div>
                     </div>
@@ -111,6 +124,8 @@ const room = ref<Room | null>(null);
 const currentTurnPlayerId = ref<string | null>(null);
 const countdown = ref(10);
 const revealedBombs = ref<Record<string, number[]>>({});
+const flippedCards = ref<Record<string, Record<number, boolean>>>({});
+const revealedCards = ref<Record<string, Record<number, { hasBomb: boolean }>>>({});
 const winner = ref<Player | null>(null);
 const latestEvent = ref('');
 
@@ -184,7 +199,21 @@ const setupSocketListeners = () => {
             clearInterval(countdownInterval);
         }
 
-        // Reveal bomb if hit
+        // Initialize if needed
+        if (!flippedCards.value[data.targetPlayerId]) {
+            flippedCards.value[data.targetPlayerId] = {};
+        }
+        if (!revealedCards.value[data.targetPlayerId]) {
+            revealedCards.value[data.targetPlayerId] = {};
+        }
+
+        // Store the reveal info
+        revealedCards.value[data.targetPlayerId][data.cardPosition] = { hasBomb: data.hasBomb };
+
+        // Trigger flip animation
+        flippedCards.value[data.targetPlayerId][data.cardPosition] = true;
+
+        // Keep old tracking for backward compatibility
         if (data.hasBomb) {
             if (!revealedBombs.value[data.targetPlayerId]) {
                 revealedBombs.value[data.targetPlayerId] = [];
@@ -233,3 +262,21 @@ onUnmounted(() => {
     socketService.disconnect();
 });
 </script>
+
+<style scoped>
+.perspective-1000 {
+    perspective: 1000px;
+}
+
+.transform-style-3d {
+    transform-style: preserve-3d;
+}
+
+.backface-hidden {
+    backface-visibility: hidden;
+}
+
+.rotate-y-180 {
+    transform: rotateY(180deg);
+}
+</style>

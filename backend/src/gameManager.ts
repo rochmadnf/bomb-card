@@ -31,10 +31,20 @@ export class GameManager {
     if (!room) {
       return { success: false, error: "Room not found" };
     }
-    if (room.gameStarted) {
+
+    // Check if joining as spectator (game already started or name is "Spectator")
+    const isSpectator =
+      room.gameStarted || playerName.toLowerCase().includes("spectator");
+
+    if (!isSpectator && room.gameStarted) {
       return { success: false, error: "Game already started" };
     }
-    if (room.players.size >= 5) {
+
+    // Count actual players (not spectators)
+    const actualPlayers = Array.from(room.players.values()).filter(
+      (p) => !p.isSpectator
+    );
+    if (!isSpectator && actualPlayers.length >= 5) {
       return { success: false, error: "Room is full" };
     }
 
@@ -44,7 +54,8 @@ export class GameManager {
       hearts: 0, // Will be set when game starts
       bombPositions: [],
       isEliminated: false,
-      isReady: false,
+      isReady: isSpectator, // Spectators are always "ready"
+      isSpectator: isSpectator,
     };
     room.players.set(playerId, player);
     return { success: true, room };
@@ -88,10 +99,20 @@ export class GameManager {
 
   canStartGame(roomId: string): boolean {
     const room = this.rooms.get(roomId);
-    if (!room || room.players.size < 2) {
+    if (!room) {
       return false;
     }
-    return Array.from(room.players.values()).every((p) => p.isReady);
+
+    // Only count actual players (not spectators)
+    const actualPlayers = Array.from(room.players.values()).filter(
+      (p) => !p.isSpectator
+    );
+    if (actualPlayers.length < 2) {
+      return false;
+    }
+
+    // All actual players must be ready
+    return actualPlayers.every((p) => p.isReady);
   }
 
   startGame(roomId: string): { success: boolean; error?: string } {
@@ -104,10 +125,18 @@ export class GameManager {
       return { success: false, error: "Not all players are ready" };
     }
 
-    // Set hearts for each player
-    const heartsPerPlayer = 3 * room.players.size;
+    // Count actual players (not spectators)
+    const actualPlayers = Array.from(room.players.values()).filter(
+      (p) => !p.isSpectator
+    );
+
+    // Set hearts: (total players - 1) × 3
+    const heartsPerPlayer = (actualPlayers.length - 1) * 3;
+
     room.players.forEach((player) => {
-      player.hearts = heartsPerPlayer;
+      if (!player.isSpectator) {
+        player.hearts = heartsPerPlayer;
+      }
     });
 
     room.gameStarted = true;
@@ -120,8 +149,9 @@ export class GameManager {
       return null;
     }
 
+    // Only consider actual players (not spectators) who are not eliminated
     const activePlayers = Array.from(room.players.values()).filter(
-      (p) => !p.isEliminated
+      (p) => !p.isEliminated && !p.isSpectator
     );
     if (activePlayers.length <= 1) {
       return null; // Game over
@@ -318,8 +348,9 @@ export class GameManager {
       return null;
     }
 
+    // Only consider actual players (not spectators)
     const activePlayers = Array.from(room.players.values()).filter(
-      (p) => !p.isEliminated
+      (p) => !p.isEliminated && !p.isSpectator
     );
     return activePlayers.length === 1 ? activePlayers[0] : null;
   }

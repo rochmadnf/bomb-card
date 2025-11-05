@@ -28,6 +28,7 @@ function serializePlayer(player: Player, isOwner: boolean = false) {
     bombPositions: isOwner ? player.bombPositions : [],
     isEliminated: player.isEliminated,
     isReady: player.isReady,
+    isSpectator: player.isSpectator,
   };
 }
 

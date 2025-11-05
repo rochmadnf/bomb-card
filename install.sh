@@ -6,13 +6,13 @@ echo ""
 # Install backend dependencies
 echo "📦 Installing backend dependencies..."
 cd backend
-pnpm install
+npm install
 cd ..
 
 # Install frontend dependencies
 echo "📦 Installing frontend dependencies..."
 cd frontend
-pnpm install
+npm install
 cd ..
 
 echo ""
