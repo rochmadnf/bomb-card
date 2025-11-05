@@ -188,7 +188,7 @@
             <div class="bg-white rounded-lg shadow-xl p-4 mt-4">
                 <h3 class="text-lg font-bold mb-3">Players</h3>
                 <div class="space-y-2">
-                    <div v-for="player in room?.players.filter(p => !p.isSpectator)" :key="player.id" :class="[
+                    <div v-for="player in room?.players.filter((p: Player) => !p.isSpectator)" :key="player.id" :class="[
                         'flex items-center justify-between p-2 rounded-lg',
                         player.isEliminated ? 'bg-gray-200 opacity-50' : 'bg-gray-100'
                     ]">
@@ -398,19 +398,22 @@ const setupSocketListeners = () => {
             clearInterval(countdownInterval);
         }
 
-        // Initialize if needed
-        if (!flippedCards.value[data.targetPlayerId]) {
-            flippedCards.value[data.targetPlayerId] = {};
-        }
-        if (!revealedCards.value[data.targetPlayerId]) {
-            revealedCards.value[data.targetPlayerId] = {};
-        }
+        // Only show the revealed card if this player was the one who picked it
+        if (data.playerId === myPlayerId.value) {
+            // Initialize if needed
+            if (!flippedCards.value[data.targetPlayerId]) {
+                flippedCards.value[data.targetPlayerId] = {};
+            }
+            if (!revealedCards.value[data.targetPlayerId]) {
+                revealedCards.value[data.targetPlayerId] = {};
+            }
 
-        // Store the reveal info
-        revealedCards.value[data.targetPlayerId][data.cardPosition] = { hasBomb: data.hasBomb };
+            // Store the reveal info (only for cards I revealed)
+            revealedCards.value[data.targetPlayerId][data.cardPosition] = { hasBomb: data.hasBomb };
 
-        // Trigger flip animation
-        flippedCards.value[data.targetPlayerId][data.cardPosition] = true;
+            // Trigger flip animation
+            flippedCards.value[data.targetPlayerId][data.cardPosition] = true;
+        }
 
         const playerName = room.value?.players.find(p => p.id === data.playerId)?.name;
         const message = data.hasBomb
